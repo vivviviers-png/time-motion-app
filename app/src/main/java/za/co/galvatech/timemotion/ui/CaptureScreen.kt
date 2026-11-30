@@ -233,53 +233,43 @@ fun CaptureScreen(
                         .background(Color.White)
                         .border(1.dp, BorderGrey, RoundedCornerShape(10.dp))
                 ) {
-                    // Header: name + time on current motion, then current motion + "+1" + undo
-                    Column(
-                        Modifier.fillMaxWidth().background(cat.color()).padding(start = 8.dp, end = 6.dp, top = 4.dp, bottom = 5.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    // Header: one compact line – name, +1 unit, undo (colour shows the current category)
+                    Row(
+                        Modifier.fillMaxWidth().background(cat.color()).padding(start = 10.dp, end = 5.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                lab.name, color = cat.onColor(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                fmt(clockNow - (last?.t ?: 0L)), color = cat.onColor(),
-                                fontSize = 17.sp, fontWeight = FontWeight.Bold, style = Tabular
-                            )
+                        Text(
+                            lab.name, color = cat.onColor(), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                        )
+                        Box(
+                            Modifier
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(Color.White)
+                                .clickable(enabled = !study.paused) { addUnit(l) }
+                                .padding(horizontal = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("+1 · ${study.units(l)}", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                cur?.name ?: "-", color = cat.onColor(), fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-                            )
-                            Box(
-                                Modifier
-                                    .height(34.dp)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(Color.White)
-                                    .clickable(enabled = !study.paused) { addUnit(l) }
-                                    .padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("+1 · ${study.units(l)}", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
-                            Box(
-                                Modifier
-                                    .height(34.dp)
-                                    .width(46.dp)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(Color.White.copy(alpha = 0.85f))
-                                    .clickable { undo(l) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("Undo", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            }
+                        Box(
+                            Modifier
+                                .height(32.dp)
+                                .width(50.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(Color.White.copy(alpha = 0.85f))
+                                .clickable { undo(l) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Undo", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                     MotionGrid(
                         motions = motions,
                         currentId = cur?.id,
+                        elapsed = fmt(clockNow - (last?.t ?: 0L)),
                         people = people,
                         enabled = !study.paused,
                         onTap = { m -> tap(l, m) },
@@ -325,21 +315,22 @@ private fun Category.tint(): Color = when (this) {
 private fun MotionGrid(
     motions: List<Motion>,
     currentId: String?,
+    elapsed: String,
     people: Int,
     enabled: Boolean,
     onTap: (Motion) -> Unit,
     modifier: Modifier
 ) {
-    // Aim for at most 4 rows so buttons stay big; limit columns by how wide each labourer's column is.
+    // Aim for at most 5 rows so buttons stay big; limit columns by how wide each labourer's column is.
     val maxCols = when {
         people >= 4 -> 2
         people == 3 -> 2
         people == 2 -> 3
         else -> 4
     }
-    val cols = ceil(motions.size / 4.0).toInt().coerceIn(1, maxCols)
+    val cols = ceil(motions.size / 5.0).toInt().coerceIn(1, maxCols)
     val rows = motions.chunked(cols)
-    val scroll = rows.size > 5
+    val scroll = rows.size > 6
     Column(
         modifier
             .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
@@ -375,6 +366,14 @@ private fun MotionGrid(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(horizontal = 7.dp)
                         )
+                        if (sel) {
+                            // Running time on the current motion
+                            Text(
+                                elapsed, color = m.category.onColor(), fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold, style = Tabular, maxLines = 1,
+                                modifier = Modifier.padding(end = 8.dp)
+                            )
+                        }
                     }
                 }
                 repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
