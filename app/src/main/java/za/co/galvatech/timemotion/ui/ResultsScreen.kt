@@ -88,15 +88,47 @@ fun ResultsScreen(repo: Repository, studyId: String, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White)
+                        .border(1.dp, LineGrey, RoundedCornerShape(14.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Crew time split", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        CategoryPie(crewSum.byCat, 150.dp) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("${crewSum.pct(Category.VA).roundToInt()}%", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Teal)
+                                Text("value add", fontSize = 12.sp, color = Muted)
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                            Category.entries.forEach { c ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(c.color()))
+                                    Column(Modifier.padding(start = 8.dp)) {
+                                        Text("${c.label} · ${crewSum.pct(c).roundToInt()}%", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.textColor())
+                                        Text("${c.description} · ${fmt(crewSum.ms(c))}", fontSize = 11.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tile("Crew VA", "${crewSum.pct(Category.VA).roundToInt()}%", Teal, Modifier.weight(1f))
+                    Tile("Labour observed", fmt(crewSum.totalMs), Ink, Modifier.weight(1f))
                     Tile("$unit count", "${crewSum.units}", Ink, Modifier.weight(1f))
                     Tile("Labour per unit", crewSum.msPerUnit?.let { fmt(it) } ?: "-", Ink, Modifier.weight(1f))
                 }
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Legend()
+                    Text("Per labourer", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
                     Text("Tap a labourer for their timeline and motion breakdown.", fontSize = 12.sp, color = Muted)
                 }
             }
@@ -167,21 +199,27 @@ private fun PersonCard(r: PersonResult, unit: String, studyEnd: Long, expanded: 
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                r.labourer.name + if (r.labourer.clockNo.isNotBlank()) " (${r.labourer.clockNo})" else "",
-                fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
-            )
-            Text(
-                "${r.units} × $unit" + (r.msPerUnit?.let { " · ${fmt(it)} each" } ?: ""),
-                fontSize = 13.sp, color = Muted
-            )
-        }
-        StackedBar(r)
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Category.entries.forEach { c ->
-                Text("${c.label} ${fmt(r.ms(c))}", fontSize = 12.sp, color = c.textColor(), fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            CategoryPie(r.byCat, 84.dp) {
+                Text("${r.pct(Category.VA).roundToInt()}%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Teal)
             }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    r.labourer.name + if (r.labourer.clockNo.isNotBlank()) " (${r.labourer.clockNo})" else "",
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                Category.entries.forEach { c ->
+                    Text(
+                        "${c.label} ${r.pct(c).roundToInt()}% · ${fmt(r.ms(c))}",
+                        fontSize = 13.sp, color = c.textColor(), fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Text(
+                    "${r.units} × $unit" + (r.msPerUnit?.let { " · ${fmt(it)} each" } ?: ""),
+                    fontSize = 13.sp, color = Muted
+                )
+            }
+            Text(if (expanded) "▲" else "▼", color = Muted, fontSize = 12.sp)
         }
         if (expanded) {
             Text("Timeline", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))

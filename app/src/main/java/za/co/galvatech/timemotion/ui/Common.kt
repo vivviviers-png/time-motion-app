@@ -1,11 +1,14 @@
 package za.co.galvatech.timemotion.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +25,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,5 +168,39 @@ fun Legend() {
             Box(Modifier.padding(end = 4.dp).clip(RoundedCornerShape(2.dp)).background(c.color()).padding(5.dp))
             Text(c.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Muted, modifier = Modifier.padding(end = 12.dp))
         }
+    }
+}
+
+/** Donut chart of time per category, drawn clockwise from 12 o'clock. */
+@Composable
+fun CategoryPie(
+    values: Map<Category, Long>,
+    size: Dp,
+    ringFraction: Float = 0.36f,
+    center: @Composable () -> Unit = {}
+) {
+    val total = values.values.sum()
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = this.size.minDimension * ringFraction / 2f
+            val arcSize = Size(this.size.width - sw, this.size.height - sw)
+            val topLeft = Offset(sw / 2f, sw / 2f)
+            if (total <= 0L) {
+                drawArc(LineGrey, 0f, 360f, false, topLeft, arcSize, style = Stroke(sw))
+            } else {
+                var start = -90f
+                Category.entries.forEach { c ->
+                    val v = values[c] ?: 0L
+                    if (v > 0L) {
+                        val sweep = 360f * v / total
+                        drawArc(c.color(), start, sweep, false, topLeft, arcSize, style = Stroke(sw))
+                        // thin white divider between slices
+                        if (sweep < 360f) drawArc(Color.White, start, 0.8f, false, topLeft, arcSize, style = Stroke(sw))
+                        start += sweep
+                    }
+                }
+            }
+        }
+        center()
     }
 }

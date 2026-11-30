@@ -200,6 +200,38 @@ object Exporter {
             y += h + 4
         }
 
+        fun pie(cx: Float, cy: Float, r: Float, values: Map<Category, Long>, centre: String?) {
+            val sw = r * 0.42f
+            val rect = RectF(cx - r + sw / 2, cy - r + sw / 2, cx + r - sw / 2, cy + r - sw / 2)
+            val ring = Paint().apply { style = Paint.Style.STROKE; strokeWidth = sw; isAntiAlias = true }
+            val total = values.values.sum()
+            if (total <= 0L) {
+                ring.color = Color.rgb(229, 231, 235)
+                cv.drawArc(rect, 0f, 360f, false, ring)
+            } else {
+                var start = -90f
+                Category.entries.forEach { c ->
+                    val v = values[c] ?: 0L
+                    if (v > 0L) {
+                        val sweep = 360f * v / total
+                        ring.color = catColor(c)
+                        cv.drawArc(rect, start, sweep, false, ring)
+                        start += sweep
+                    }
+                }
+            }
+            if (centre != null) {
+                val p = Paint(bold).apply { textSize = r * 0.42f; textAlign = Paint.Align.CENTER; color = catColor(Category.VA) }
+                cv.drawText(centre, cx, cy + p.textSize / 3, p)
+            }
+        }
+
+        fun legendRow(x: Float, yy: Float, c: Category, text: String) {
+            fill.color = catColor(c)
+            cv.drawRect(RectF(x, yy - 8f, x + 9f, yy + 1f), fill)
+            cv.drawText(text, x + 14f, yy, body)
+        }
+
         newPage()
         val c = crew(results)
         val unit = study.analysis.unitName
@@ -207,31 +239,41 @@ object Exporter {
         if (study.analysis.description.isNotBlank()) line(study.analysis.description, small)
         line("${dateText(study)}   ·   Study length ${fmt(study.endT ?: 0L)}   ·   Observer: ${study.observer.ifBlank { "-" }}   ·   Shift: ${study.shift}", small, 10f)
 
-        line("Crew summary", h2, 6f)
-        line(
-            "VA ${c.pct(Category.VA).roundToInt()}%   NNVA ${c.pct(Category.NNVA).roundToInt()}%   NVA ${c.pct(Category.NVA).roundToInt()}%" +
-                "   ·   $unit count: ${c.units}" +
-                (c.msPerUnit?.let { "   ·   Labour time per $unit: ${fmt(it)}" } ?: ""),
-            body, 6f
-        )
-        line("Colours: teal = VA (value add), amber = NNVA (necessary non-value add), orange-red = NVA (waste)", small, 12f)
+        line("Crew summary", h2, 8f)
+        need(110f)
+        run {
+            val top = y
+            pie(m + 48f, top + 48f, 46f, c.byCat, "${c.pct(Category.VA).roundToInt()}%")
+            val x = m + 120f
+            var ly = top + 14f
+            Category.entries.forEach { cat ->
+                legendRow(x, ly, cat, "${cat.label} – ${cat.description}: ${c.pct(cat).roundToInt()}%  (${fmt(c.ms(cat))})")
+                ly += 16f
+            }
+            cv.drawText("Labour observed ${fmt(c.totalMs)}   ·   $unit count: ${c.units}" +
+                (c.msPerUnit?.let { "   ·   Labour time per $unit: ${fmt(it)}" } ?: ""), x, ly + 6f, body)
+            y = top + 106f
+        }
 
         val end = study.endT ?: 0L
         results.forEach { r ->
-            need(150f)
+            need(200f)
             line("${r.labourer.name}${if (r.labourer.clockNo.isNotBlank()) " (${r.labourer.clockNo})" else ""}", h2, 5f)
-            line(
-                "Observed ${fmt(r.totalMs)}   ·   VA ${r.pct(Category.VA).roundToInt()}% (${fmt(r.ms(Category.VA))})" +
-                    "   NNVA ${r.pct(Category.NNVA).roundToInt()}% (${fmt(r.ms(Category.NNVA))})" +
-                    "   NVA ${r.pct(Category.NVA).roundToInt()}% (${fmt(r.ms(Category.NVA))})",
-                body
-            )
-            line(
-                "$unit count: ${r.units}" + (r.msPerUnit?.let { "   ·   ${fmt(it)} per $unit" } ?: "") +
-                    (r.vaMsPerUnit?.let { "   ·   VA ${fmt(it)} per $unit" } ?: ""),
-                body, 5f
-            )
-            bar(r, 14f)
+            need(80f)
+            run {
+                val top = y
+                pie(m + 32f, top + 32f, 30f, r.byCat, "${r.pct(Category.VA).roundToInt()}%")
+                val x = m + 80f
+                var ly = top + 12f
+                Category.entries.forEach { cat ->
+                    legendRow(x, ly, cat, "${cat.label} ${r.pct(cat).roundToInt()}%  (${fmt(r.ms(cat))})")
+                    ly += 14f
+                }
+                cv.drawText("Observed ${fmt(r.totalMs)}   ·   $unit count: ${r.units}" +
+                    (r.msPerUnit?.let { "   ·   ${fmt(it)} per $unit" } ?: "") +
+                    (r.vaMsPerUnit?.let { "   ·   VA ${fmt(it)} per $unit" } ?: ""), x, ly + 2f, body)
+                y = top + 70f
+            }
             line("Timeline", small, 2f)
             timeline(r, 9f, end)
 
